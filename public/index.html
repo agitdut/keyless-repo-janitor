@@ -22,17 +22,20 @@ small{color:#ffe}
 <small>Built on a Fly Sprite + GitHub Sprites connector for Hack-mas. Deterministic rules, human approve/reject, zero model cost.</small>
 <script>
 const $=id=>document.getElementById(id);
+// Escape every string that came from GitHub (issue titles are attacker-controlled
+// in a public repo) before it touches innerHTML.
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(p,m,b){const r=await fetch(p,{method:m||"GET",headers:{"content-type":"application/json"},body:b?JSON.stringify(b):undefined});return r.json()}
 function render(s){
  $("mode").textContent=s.demo?"⚠️ DEMO MODE (seed data) — connector gateway not wired yet":"✅ LIVE via Sprites connector gateway → "+s.repo;
- $("queue").innerHTML=s.queue.length?s.queue.map(q=>`<div class="card"><span class="tag">${q.kind}</span> <b>#${q.number} ${q.title}</b><br>${q.reason}<br><i>Proposed:</i> ${q.action.type}${q.action.labels?" "+q.action.labels.join(","):""}<br>
- <button class="ok" onclick="decide('${q.id}','approve')">✅ Approve</button><button class="no" onclick="decide('${q.id}','reject')">❌ Reject</button></div>`).join("")
+ $("queue").innerHTML=s.queue.length?s.queue.map(q=>`<div class="card"><span class="tag">${esc(q.kind)}</span> <b>#${esc(q.number)} ${esc(q.title)}</b><br>${esc(q.reason)}<br><i>Proposed:</i> ${esc(q.action.type)}${q.action.labels?" "+esc(q.action.labels.join(",")):""}<br>
+ <button class="ok" data-id="${esc(q.id)}" onclick="decide(this.dataset.id,'approve')">✅ Approve</button><button class="no" data-id="${esc(q.id)}" onclick="decide(this.dataset.id,'reject')">❌ Reject</button></div>`).join("")
  :'<div class="card">Queue empty. Hit "Run morning brief".</div>';
- $("history").innerHTML=s.history.length?'<div class="card"><b>Decision history</b><br>'+s.history.map(h=>`${h.decision==="approve"?"✅":"❌"} #${h.number} ${h.kind} — ${h.result}`).join("<br>")+"</div>":"";
+ $("history").innerHTML=s.history.length?'<div class="card"><b>Decision history</b><br>'+s.history.map(h=>`${h.decision==="approve"?"✅":"❌"} #${esc(h.number)} ${esc(h.kind)} — ${esc(h.result)}`).join("<br>")+"</div>":"";
 }
 async function load(){render(await api("/api/state"))}
-async function run(){const r=await api("/api/run","POST",{});$("out").innerHTML=`<div class="card">Source: ${r.source||r.error}</div>`;load()}
+async function run(){const r=await api("/api/run","POST",{});$("out").innerHTML=`<div class="card">Source: ${esc(r.source||r.error)}</div>`;load()}
 async function decide(id,decision){await api("/api/decide","POST",{id,decision});load()}
-async function steal(){const r=await api("/api/steal","POST",{});$("out").innerHTML=`<div class="card"><b>🕵️ Steal attempt report</b><pre>${JSON.stringify(r,null,2)}</pre></div>`}
+async function steal(){const r=await api("/api/steal","POST",{});$("out").innerHTML=`<div class="card"><b>🕵️ Steal attempt report</b><pre>${esc(JSON.stringify(r,null,2))}</pre></div>`}
 load();
 </script></body></html>
